@@ -91,6 +91,14 @@ func (s *Stream) Go(f Task) {
 func (s *Stream) Wait() {
 	s.init()
 
+	// Reset after the callbacker has stopped so the Stream can be reused. This
+	// defer is registered first so it still runs if the callbacker panics.
+	defer func() {
+		s.queue = nil
+		s.callbackerHandle = conc.WaitGroup{}
+		s.initOnce = sync.Once{}
+	}()
+
 	// Defer the callbacker cleanup so that it occurs even in the case
 	// that one of the tasks panics and is propagated up by s.pool.Wait().
 	defer func() {

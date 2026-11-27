@@ -133,6 +133,45 @@ func TestStream(t *testing.T) {
 		}
 		require.Panics(t, s.Wait)
 	})
+
+	t.Run("is reusable", func(t *testing.T) {
+		t.Parallel()
+		s := stream.New().WithMaxGoroutines(5)
+
+		for round := 0; round < 3; round++ {
+			var results []int
+			for i := 0; i < 5; i++ {
+				i := i
+				s.Go(func() stream.Callback {
+					return func() {
+						results = append(results, i)
+					}
+				})
+			}
+			s.Wait()
+			require.Equal(t, []int{0, 1, 2, 3, 4}, results)
+		}
+	})
+
+	t.Run("is reusable after callback panic", func(t *testing.T) {
+		t.Parallel()
+		s := stream.New()
+		s.Go(func() stream.Callback {
+			return func() {
+				panic("callback panic")
+			}
+		})
+		require.Panics(t, s.Wait)
+
+		var called bool
+		s.Go(func() stream.Callback {
+			return func() {
+				called = true
+			}
+		})
+		s.Wait()
+		require.True(t, called)
+	})
 }
 
 func BenchmarkStream(b *testing.B) {
